@@ -1,13 +1,13 @@
 {
   "name": "csharp-playground",
   "displayName": "C# Playground",
-  "description": "Spin up a playground to quickly experiment with C# code in an isolated environment, with immediate feedback through inline runtime values for variables and everything written to the console",
+  "description": "Run C# scripts locally and see runtime values, console output and diagnostics directly in Program.cs.",
   "icon": "resources/logo.png",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "publisher": "hrnan",
   "engines": {
-    "vscode": "^1.63.0"
-  }, 
+    "vscode": "^1.110.0"
+  },
   "pricing": "Free",
   "categories": [
     "Other"
@@ -18,62 +18,127 @@
   },
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onCommand:csharp-playground.newPlayground",
-    "onCommand:csharp-playground.continuePlayground",
-    "onCommand:csharp-playground.stopPlayground",
-    "workspaceContains:.playground",
-    "onStartupFinished"
+    "workspaceContains:.playground"
   ],
-  "properties": {
-    "csharp-playground.dotnetVersion": {
-      "type": "number",
-      "description": "Specify the version of .NET to use when initializing a new playground. For example specify 8 to use net8. Unspecified or invalid version will run latest installed."
-    }
-  },
   "contributes": {
     "commands": [
       {
         "command": "csharp-playground.newPlayground",
-        "title": "csharp-playground: New Playground"
+        "title": "New Playground",
+        "category": "C# Playground"
       },
       {
         "command": "csharp-playground.continuePlayground",
-        "title": "csharp-playground: Continue Playground"
+        "title": "Continue Playground",
+        "category": "C# Playground"
       },
       {
         "command": "csharp-playground.stopPlayground",
-        "title": "csharp-playground: Stop Playground"
+        "title": "Stop Playground",
+        "category": "C# Playground"
+      },
+      {
+        "command": "csharp-playground.runPlayground",
+        "title": "Run Playground",
+        "category": "C# Playground"
+      },
+      {
+        "command": "csharp-playground.cancelExecution",
+        "title": "Cancel Execution",
+        "category": "C# Playground"
+      },
+      {
+        "command": "csharp-playground.showOutput",
+        "title": "Show Output",
+        "category": "C# Playground"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "C# Playground",
+      "properties": {
+        "csharp-playground.dotnetVersion": {
+          "type": "integer",
+          "minimum": 5,
+          "description": "Installed SDK major to target when creating a project. Defaults to the highest installed. Execution always uses .NET 10.",
+          "scope": "application"
+        },
+        "csharp-playground.executionMode": {
+          "type": "string",
+          "enum": [
+            "save",
+            "change",
+            "manual"
+          ],
+          "default": "save",
+          "description": "Save includes Auto Save. Change executes code automatically as you type, including side effects. Manual requires Run Playground.",
+          "scope": "application"
+        },
+        "csharp-playground.timeoutMs": {
+          "type": "integer",
+          "minimum": 250,
+          "maximum": 60000,
+          "default": 5000,
+          "description": "Execution time limit in milliseconds, excluding worker startup.",
+          "scope": "application"
+        },
+        "csharp-playground.debounceMs": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 2000,
+          "default": 500,
+          "description": "Delay before running edited code in change mode.",
+          "scope": "application"
+        },
+        "csharp-playground.trace": {
+          "type": "boolean",
+          "default": false,
+          "description": "Log execution IDs, revisions and timing without source.",
+          "scope": "application"
+        }
+      }
+    }
   },
   "license": "MIT",
   "scripts": {
     "vscode:prepublish": "npm run package",
-    "compile": "npm run check-types && npm run lint && node esbuild.js",
-    "watch": "npm-run-all -p watch:*",
-    "watch:esbuild": "node esbuild.js --watch",
-    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
-    "package": "npm run check-types && npm run lint && node esbuild.js --production",
-    "compile-tests": "tsc -p . --outDir out",
-    "watch-tests": "tsc -p . -w --outDir out",
-    "pretest": "npm run compile-tests && npm run compile && npm run lint",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "vscode-test"
+    "compile-tests": "tsc -p . --outDir out",
+    "backend:restore": "dotnet restore backend/Playground.slnx --locked-mode",
+    "backend:build": "dotnet build backend/Playground.slnx -c Release --no-restore",
+    "backend:test": "dotnet test backend/Playground.slnx -c Release --no-build",
+    "backend:publish": "node scripts/publish.js",
+    "compile": "npm run check-types && npm run lint && npm run backend:publish && node esbuild.js",
+    "package": "npm run check-types && npm run lint && npm run backend:publish && node esbuild.js --production",
+    "test": "npm run compile-tests && node --test tests/*.test.js",
+    "test:editor": "node tests/editor-runner.js",
+    "vsix": "vsce package --no-dependencies",
+    "verify:vsix": "npm run compile-tests && node --test tests/package.js"
   },
   "devDependencies": {
-    "@types/mocha": "^10.0.9",
-    "@types/node": "22.7.5",
-    "@types/vscode": "^1.63.0",
-    "@typescript-eslint/eslint-plugin": "^8.9.0",
-    "@typescript-eslint/parser": "^8.9.0",
-    "@vscode/test-cli": "^0.0.10",
-    "@vscode/test-electron": "^2.4.1",
-    "esbuild": "^0.24.0",
-    "eslint": "^9.12.0",
-    "npm-run-all": "^4.1.5",
-    "typescript": "^5.5.4"
+    "@types/node": "22.19.11",
+    "@types/vscode": "1.110.0",
+    "@typescript-eslint/eslint-plugin": "8.57.0",
+    "@typescript-eslint/parser": "8.57.0",
+    "@vscode/test-electron": "2.5.2",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.4",
+    "typescript": "5.9.3",
+    "yauzl": "3.2.1"
   },
   "dependencies": {
+    "vscode-jsonrpc": "8.2.1"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
   }
 }

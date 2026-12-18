@@ -20,22 +20,20 @@ jobs:
       - name: Verify tag is on a release branch
         id: verify_tag
         shell: bash
-        continue-on-error: true
         run: |
-          TAG_COMMIT_SHA=$(git rev-parse $GITHUB_REF)
+          TAG_COMMIT_SHA=$(git rev-parse --verify "${GITHUB_REF}^{commit}")
           echo "Tag commit SHA: $TAG_COMMIT_SHA"
 
           BRANCHES=$(git branch -r --contains $TAG_COMMIT_SHA)
           echo "Branches containing the commit of the tag:"
           echo "$BRANCHES"
 
-          if echo "$BRANCHES" | grep -qE 'origin/release/v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if grep -qE 'origin/release/v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$BRANCHES"; then
             echo "The tag is on a release branch."
             echo "tag_valid=true" >> $GITHUB_OUTPUT
           else
             echo "The tag is not on a release branch."
             echo "tag_valid=false" >> $GITHUB_OUTPUT
-            exit 1
           fi
 
       - name: Delete Tag
@@ -61,7 +59,7 @@ jobs:
             }
 
       - name: Fail Job if Tag is Invalid
-        if: ${{ steps.verify_tag.outputs.tag_valid == 'false' }}
+        if: ${{ steps.verify_tag.outputs.tag_valid != 'true' }}
         run: |
           echo "Failing job because tag is invalid."
           exit 1
@@ -79,23 +77,31 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v3
         with:
-          node-version: '18'
+          node-version: '24'
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
 
       - name: Update package.json version
         run: |
           VERSION=${GITHUB_REF#refs/tags/v}
           echo "Updating version to $VERSION"
-          npm version --no-git-tag-version $VERSION
+          npm version --no-git-tag-version --allow-same-version $VERSION
           echo "VERSION=$VERSION" >> $GITHUB_ENV
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Install vsce
-        run: npm install -g @vscode/vsce
-
-      - name: Package Extension
-        run: vsce package
+      - name: Verify and package
+        run: |
+          npm run backend:restore
+          npm run backend:build
+          npm run backend:test
+          npm run compile
+          npm test
+          npm run vsix
+          npm run verify:vsix
 
       - name: Create GitHub Release
         id: create_release
@@ -106,6 +112,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish Extension
-        run: vsce publish
+        run: npx --no-install vsce publish --packagePath ./csharp-playground-${{ env.VERSION }}.vsix
         env:
           VSCE_PAT: ${{ secrets.VSCE_TOKEN }}

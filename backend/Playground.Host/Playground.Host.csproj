@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Playground.Engine/Playground.Engine.csproj" />
+    <PackageReference Include="StreamJsonRpc" Version="2.26.154" />
+  </ItemGroup>
+</Project>

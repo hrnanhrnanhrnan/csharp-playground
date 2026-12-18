@@ -1,0 +1,51 @@
+name: Verify Playground
+on:
+  pull_request:
+  push:
+    branches: ['**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: npm ci
+      - run: npm run backend:restore
+      - run: npm run backend:build
+      - run: npm run backend:test
+      - run: npm run compile
+      - run: npm test
+      - if: runner.os != 'Linux'
+        run: npm run test:editor
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:editor
+      - if: runner.os == 'Linux'
+        env:
+          VSCODE_VERSION: 1.110.0
+        run: xvfb-run -a npm run test:editor
+      - if: runner.os == 'Windows'
+        env:
+          CSP_SCENARIO: debug
+        run: npm run test:editor
+      - if: runner.os == 'Windows'
+        env:
+          CSP_SCENARIO: handoff
+        run: npm run test:editor
+      - if: runner.os == 'Windows'
+        env:
+          CSP_SCENARIO: restricted
+        run: npm run test:editor
+      - run: npm run vsix
+      - run: npm run verify:vsix

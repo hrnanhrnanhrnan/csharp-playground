@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Playground.Contracts/Playground.Contracts.csproj" />
+  <Project Path="Playground.Engine/Playground.Engine.csproj" />
+  <Project Path="Playground.Host/Playground.Host.csproj" />
+  <Project Path="Playground.Engine.Tests/Playground.Engine.Tests.csproj" />
+</Solution>
