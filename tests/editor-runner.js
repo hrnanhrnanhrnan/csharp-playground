@@ -43,9 +43,20 @@ async function main() {
         storage
       ).handoff();
     }
-    const executable =
+    let executable =
       process.env.VSCODE_EXECUTABLE_PATH ||
       (await downloadAndUnzipVSCode(process.env.VSCODE_VERSION || "stable"));
+    // Older test-electron versions assume the macOS binary is named Electron.
+    if (process.platform === "darwin" && !process.env.VSCODE_EXECUTABLE_PATH &&
+        !fs.existsSync(executable)) {
+      const contents = path.resolve(executable, "../..");
+      const binary = require("node:child_process").execFileSync(
+        "/usr/bin/plutil",
+        ["-extract", "CFBundleExecutable", "raw", "-o", "-", path.join(contents, "Info.plist")],
+        { encoding: "utf8" }
+      ).trim();
+      executable = path.join(contents, "MacOS", binary);
+    }
     // Pass paths as individual arguments even on Windows, where test-electron 2.x uses a shell.
     require("node:child_process").execFileSync(
       executable,
@@ -55,6 +66,12 @@ async function main() {
           path.resolve(process.env.CSP_EXTENSION_PATH || "."),
         "--extensionTestsPath=" + path.resolve(__dirname, "editor.js"),
         "--disable-extensions",
+        // The downloaded Electron sandbox helper lacks setuid on hosted Ubuntu.
+        ...(process.platform === "linux" &&
+        process.env.GITHUB_ACTIONS === "true" &&
+        process.env.RUNNER_ENVIRONMENT === "github-hosted"
+          ? ["--no-sandbox"]
+          : []),
         ...(scenario === "restricted" ? [] : ["--disable-workspace-trust"]),
         "--disable-updates",
         "--disable-gpu",
